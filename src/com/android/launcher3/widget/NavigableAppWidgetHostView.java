@@ -78,7 +78,7 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (!mChildrenFocused && keyCode == KeyEvent.KEYCODE_ENTER) {
+        if (!mChildrenFocused && isWidgetActivationKey(keyCode)) {
             event.startTracking();
             return true;
         }
@@ -88,7 +88,10 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (event.isTracking()) {
-            if (!mChildrenFocused && keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (!mChildrenFocused && isWidgetActivationKey(keyCode)) {
+                if (event.isCanceled()) {
+                    return true;
+                }
                 mChildrenFocused = true;
                 ArrayList<View> focusableChildren = getFocusables(FOCUS_FORWARD);
                 focusableChildren.remove(this);
@@ -96,9 +99,9 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
                 switch (childrenCount) {
                     case 0:
                         mChildrenFocused = false;
-                        break;
+                        return true;
                     case 1: {
-                        if (shouldAllowDirectClick()) {
+                        if (shouldAllowDirectClick() && focusableChildren.get(0).isClickable()) {
                             focusableChildren.get(0).performClick();
                             mChildrenFocused = false;
                             return true;
@@ -114,10 +117,14 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
         return super.onKeyUp(keyCode, event);
     }
 
+    private static boolean isWidgetActivationKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER;
+    }
+
     /**
      * For a widget with only a single interactive element, return true if whole widget should act
-     * as a single interactive element, and clicking 'enter' should activate the child element
-     * directly. Otherwise clicking 'enter' will only move the focus inside the widget.
+     * as a single interactive element, and pressing Enter or d-pad center should activate the child
+     * element directly. Otherwise activation will only move the focus inside the widget.
      */
     protected abstract boolean shouldAllowDirectClick();
 
