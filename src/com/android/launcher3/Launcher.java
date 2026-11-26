@@ -252,6 +252,7 @@ import com.android.launcher3.views.FloatingSurfaceView;
 import com.android.launcher3.views.OptionsPopupView;
 import com.android.launcher3.views.ScrimView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
+import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
 import com.android.launcher3.widget.LauncherWidgetHolder;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
@@ -685,6 +686,15 @@ public class Launcher extends StatefulActivity<LauncherState>
         for (BackPressHandler handler : mBackPressedHandlers) {
             if (handler.canHandleBack()) {
                 return handler;
+            }
+        }
+
+        // System Back callbacks can bypass the focused view's key event handler.
+        View focused = getCurrentFocus();
+        while (focused != null && focused.getParent() instanceof View) {
+            focused = (View) focused.getParent();
+            if (focused instanceof NavigableAppWidgetHostView widget) {
+                return widget::leaveChildFocus;
             }
         }
 

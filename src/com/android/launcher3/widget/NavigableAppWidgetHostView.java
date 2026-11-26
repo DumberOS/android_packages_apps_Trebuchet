@@ -67,10 +67,11 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (mChildrenFocused && event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
-                && event.getAction() == KeyEvent.ACTION_UP) {
-            mChildrenFocused = false;
-            requestFocus();
+        if (mChildrenFocused && (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+                || event.getKeyCode() == KeyEvent.KEYCODE_BACK)) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                leaveChildFocus();
+            }
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -95,6 +96,16 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
                 mChildrenFocused = true;
                 ArrayList<View> focusableChildren = getFocusables(FOCUS_FORWARD);
                 focusableChildren.remove(this);
+                // Some RemoteViews put a full-widget click surface beside decorative layers,
+                // with secondary controls over it. Prefer that action to entering child focus.
+                View primaryClickTarget = findPrimaryClickTarget(focusableChildren);
+                if (shouldAllowDirectClick() && primaryClickTarget != null) {
+                    mChildrenFocused = false;
+                    if (primaryClickTarget.performClick()) {
+                        return true;
+                    }
+                    mChildrenFocused = true;
+                }
                 int childrenCount = focusableChildren.size();
                 switch (childrenCount) {
                     case 0:
@@ -121,10 +132,53 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
         return keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER;
     }
 
+    private View findPrimaryClickTarget(ArrayList<View> children) {
+        Rect candidateBounds = new Rect();
+        Rect childBounds = new Rect();
+        for (View candidate : children) {
+            if (!candidate.isClickable() || !candidate.isEnabled()) {
+                continue;
+            }
+            candidate.getDrawingRect(candidateBounds);
+            offsetDescendantRectToMyCoords(candidate, candidateBounds);
+            if (candidateBounds.isEmpty()) {
+                continue;
+            }
+            boolean containsAll = true;
+            for (View child : children) {
+                child.getDrawingRect(childBounds);
+                offsetDescendantRectToMyCoords(child, childBounds);
+                if (!candidateBounds.contains(childBounds)) {
+                    containsAll = false;
+                    break;
+                }
+            }
+            if (containsAll) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** Returns keyboard focus from a widget control to the workspace's widget host. */
+    public void leaveChildFocus() {
+        mChildrenFocused = false;
+        requestFocus();
+        dispatchChildFocus(false);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus && mChildrenFocused) {
+            // Returning from a widget action should resume workspace navigation.
+            leaveChildFocus();
+        }
+    }
+
     /**
-     * For a widget with only a single interactive element, return true if whole widget should act
-     * as a single interactive element, and pressing Enter or d-pad center should activate the child
-     * element directly. Otherwise activation will only move the focus inside the widget.
+     * Return true to activate a widget's primary content action or sole interactive element when
+     * pressing Enter or d-pad center. Otherwise activation moves the focus inside the widget.
      */
     protected abstract boolean shouldAllowDirectClick();
 
