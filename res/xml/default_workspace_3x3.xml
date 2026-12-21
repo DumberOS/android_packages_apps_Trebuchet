@@ -66,13 +66,14 @@
         launcher:y="-1" >
         <favorite launcher:uri="#Intent;action=android.settings.SETTINGS;end" />
     </resolve>
+
     <resolve
         launcher:screen="0"
         launcher:x="2"
-	launcher:y="-1">
-	<favorite
-	        launcher:packageName="io.github.sspanak.tt9"
-		launcher:className="io.github.sspanak.tt9.preferences.PreferencesActivity"/>
+        launcher:y="-1" >
+        <favorite
+            launcher:packageName="com.github.anrimian.musicplayer"
+            launcher:className="com.github.anrimian.musicplayer.ui.main.MainActivity" />
     </resolve>
 
     <appwidget
