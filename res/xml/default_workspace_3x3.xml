@@ -72,8 +72,8 @@
         launcher:x="2"
         launcher:y="-1" >
         <favorite
-            launcher:packageName="com.github.anrimian.musicplayer"
-            launcher:className="com.github.anrimian.musicplayer.ui.main.MainActivity" />
+            launcher:packageName="com.dumbermini.apps"
+            launcher:className="com.dumbermini.apps.MainActivity" />
     </resolve>
 
     <appwidget
