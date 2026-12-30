@@ -211,7 +211,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         container.configureForLauncher(launcher, item);
         container.populateAndShowRows(icon, deepShortcutCount, systemShortcuts);
         launcher.refreshAndBindWidgetsForPackageUser(PackageUserKey.fromItemInfo(item));
-        container.requestFocus();
+        container.getAccessibilityInitialFocusView().requestFocus();
         return container;
     }
 
@@ -395,6 +395,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
             DeepShortcutView v = inflateAndAdd(R.layout.deep_shortcut,
                     mDeepShortcutContainer);
             v.getLayoutParams().width = mContainerWidth;
+            v.getBubbleText().setForeground(getContext().getDrawable(R.drawable.popup_item_focus));
             mDeepShortcuts.add(v);
         }
         updateHiddenShortcuts();
@@ -468,6 +469,8 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
             view.setTooltipText(view.getContentDescription());
         }
         view.setTag(info);
+        view.setFocusable(true);
+        view.setForeground(getContext().getDrawable(R.drawable.popup_item_focus));
         view.setOnClickListener(info);
         return view;
     }
@@ -555,6 +558,14 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         // Animate original icon's text back in.
         anim.play(mOriginalIcon.createTextAlphaAnimator(true /* fadeIn */));
         mOriginalIcon.setForceHideDot(false);
+    }
+
+    @Override
+    public void onBackInvoked() {
+        super.onBackInvoked();
+        if (!isInTouchMode()) {
+            mOriginalIcon.requestFocus();
+        }
     }
 
     @Override

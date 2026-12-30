@@ -340,22 +340,12 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 if (originalView == null) {
                     return null;
                 }
-                if (!Flags.enablePrivateSpace()) {
+                Context context = originalView.getContext();
+                ComponentName cn = SecondaryDropTarget.getUninstallTarget(context, itemInfo);
+                if (cn == null || SecondaryDropTarget.isUninstallDisabled(context, itemInfo.user)) {
                     return null;
                 }
-                if (!UserCache.INSTANCE.get(originalView.getContext()).getUserInfo(
-                        itemInfo.user).isPrivate()) {
-                    // If app is not Private Space app.
-                    return null;
-                }
-                ComponentName cn = SecondaryDropTarget.getUninstallTarget(originalView.getContext(),
-                        itemInfo);
-                if (cn == null) {
-                    // If component name is null, don't show uninstall shortcut.
-                    // System apps will have component name as null.
-                    return null;
-                }
-                return new UninstallApp(activityContext, itemInfo, originalView, cn);
+                return new UninstallApp<>(activityContext, itemInfo, originalView, cn);
             };
 
     private static class UninstallApp<T extends ActivityContext> extends SystemShortcut<T> {
@@ -373,10 +363,11 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
         public void onClick(View view) {
             dismissTaskMenuView(mTarget);
             SecondaryDropTarget.performUninstall(view.getContext(), mComponentName, mItemInfo);
-            mTarget.getStatsLogManager()
-                    .logger()
-                    .withItemInfo(mItemInfo)
-                    .log(LAUNCHER_PRIVATE_SPACE_UNINSTALL_SYSTEM_SHORTCUT_TAP);
+            if (Flags.enablePrivateSpace() && UserCache.INSTANCE.get(view.getContext())
+                    .getUserInfo(mItemInfo.user).isPrivate()) {
+                mTarget.getStatsLogManager().logger().withItemInfo(mItemInfo)
+                        .log(LAUNCHER_PRIVATE_SPACE_UNINSTALL_SYSTEM_SHORTCUT_TAP);
+            }
         }
     }
 

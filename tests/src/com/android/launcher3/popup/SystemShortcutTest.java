@@ -22,7 +22,6 @@ import static com.android.dx.mockito.inline.extended.ExtendedMockito.spyOn;
 import static com.android.launcher3.Flags.FLAG_ENABLE_PRIVATE_SPACE;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION;
-import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
 import static com.android.launcher3.model.data.WorkspaceItemInfo.FLAG_SUPPORTS_WEB_UI;
 
 import static org.junit.Assert.assertFalse;
@@ -30,6 +29,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,8 +40,10 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.os.Bundle;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -86,6 +88,7 @@ public class SystemShortcutTest {
     private PrivateProfileManager mPrivateProfileManager;
     private PopupDataProvider mPopupDataProvider;
     private AppInfo mAppInfo;
+    private final Bundle mUserRestrictions = new Bundle();
     @Mock UserCache mUserCache;
     @Mock BaseDragLayer mBaseDragLayer;
     @Mock UserIconInfo mUserIconInfo;
@@ -101,6 +104,7 @@ public class SystemShortcutTest {
         mView = new View(mSandboxContext);
         spyOn(mTestContext);
         spyOn(mSandboxContext);
+        doNothing().when(mSandboxContext).startActivity(any());
         doReturn(mBaseDragLayer).when(mTestContext).getDragLayer();
 
         mItemInfo = new ItemInfo();
@@ -108,6 +112,8 @@ public class SystemShortcutTest {
         LauncherApps mLauncherApps = mSandboxContext.spyService(LauncherApps.class);
         doReturn(mLauncherActivityInfo).when(mLauncherApps).resolveActivity(any(), any());
         when(mLauncherActivityInfo.getApplicationInfo()).thenReturn(mApplicationInfo);
+        UserManager userManager = mSandboxContext.spyService(UserManager.class);
+        doReturn(mUserRestrictions).when(userManager).getUserRestrictions(any(UserHandle.class));
 
         when(mUserCache.getUserInfo(any())).thenReturn(mUserIconInfo);
         when(mBaseDragLayer.getChildCount()).thenReturn(0);
@@ -292,61 +298,52 @@ public class SystemShortcutTest {
     }
 
 
+    private SystemShortcut getUninstallShortcut(UserHandle user) {
+        mAppInfo = new AppInfo();
+        mAppInfo.user = user;
+        mAppInfo.intent = mIntent;
+        mAppInfo.componentName = new ComponentName(mTestContext, getClass());
+        when(mLauncherActivityInfo.getComponentName()).thenReturn(mAppInfo.componentName);
+        return SystemShortcut.UNINSTALL_APP.getShortcut(mTestContext, mAppInfo, mView);
+    }
+
     @Test
     @DisableFlags(FLAG_ENABLE_PRIVATE_SPACE)
     public void testUninstallGetShortcutWithPrivateSpaceOff() {
-        SystemShortcut systemShortcut = SystemShortcut.UNINSTALL_APP.getShortcut(
-                mTestContext, null, mView);
-        Assert.assertNull(systemShortcut);
+        SystemShortcut shortcut = getUninstallShortcut(MAIN_HANDLE);
+        assertNotNull(shortcut);
+        shortcut.onClick(mView);
+        verify(mSandboxContext).startActivity(any());
     }
 
     @Test
     @EnableFlags(FLAG_ENABLE_PRIVATE_SPACE)
     public void testUninstallGetShortcutWithNonPrivateItemInfo() {
-        mAppInfo = new AppInfo();
-        mAppInfo.user = MAIN_HANDLE;
-        when(mUserIconInfo.isPrivate()).thenReturn(false);
+        assertNotNull(getUninstallShortcut(MAIN_HANDLE));
+    }
 
-        SystemShortcut systemShortcut = SystemShortcut.UNINSTALL_APP.getShortcut(
-                mTestContext, mAppInfo, mView);
-        verify(mUserIconInfo).isPrivate();
-        Assert.assertNull(systemShortcut);
+    @Test
+    public void testUninstallHiddenWhenRestricted() {
+        mUserRestrictions.putBoolean(UserManager.DISALLOW_UNINSTALL_APPS, true);
+        assertNull(getUninstallShortcut(MAIN_HANDLE));
+        mUserRestrictions.clear();
+        mUserRestrictions.putBoolean(UserManager.DISALLOW_APPS_CONTROL, true);
+        assertNull(getUninstallShortcut(MAIN_HANDLE));
     }
 
     @Test
     @EnableFlags(FLAG_ENABLE_PRIVATE_SPACE)
     public void testUninstallGetShortcutWithSystemItemInfo() {
-        mAppInfo = new AppInfo();
-        mAppInfo.user = PRIVATE_HANDLE;
-        mAppInfo.itemType = ITEM_TYPE_APPLICATION;
-        mAppInfo.intent = mIntent;
-        mAppInfo.componentName = new ComponentName(mTestContext, getClass());
-        when(mLauncherActivityInfo.getComponentName()).thenReturn(mAppInfo.componentName);
-        when(mUserIconInfo.isPrivate()).thenReturn(true);
-        // System App
-        mApplicationInfo.flags = 1;
-
-        SystemShortcut systemShortcut = SystemShortcut.UNINSTALL_APP.getShortcut(
-                mTestContext, mAppInfo, mView);
+        mApplicationInfo.flags = ApplicationInfo.FLAG_SYSTEM;
+        assertNull(getUninstallShortcut(PRIVATE_HANDLE));
         verify(mLauncherActivityInfo, times(0)).getComponentName();
-        Assert.assertNull(systemShortcut);
     }
 
     @Test
     @EnableFlags(FLAG_ENABLE_PRIVATE_SPACE)
     public void testUninstallGetShortcutWithPrivateItemInfo() {
-        mAppInfo = new AppInfo();
-        mAppInfo.user = PRIVATE_HANDLE;
-        mAppInfo.itemType = ITEM_TYPE_APPLICATION;
-        mAppInfo.intent = mIntent;
-        mAppInfo.componentName = new ComponentName(mTestContext, getClass());
         when(mUserIconInfo.isPrivate()).thenReturn(true);
-        when(mLauncherActivityInfo.getComponentName()).thenReturn(mAppInfo.componentName);
-        // 3rd party app, not system app.
-        mApplicationInfo.flags = 0;
-
-        SystemShortcut systemShortcut = SystemShortcut.UNINSTALL_APP.getShortcut(
-                mTestContext, mAppInfo, mView);
+        SystemShortcut systemShortcut = getUninstallShortcut(PRIVATE_HANDLE);
 
         verify(mLauncherActivityInfo).getComponentName();
         Assert.assertNotNull(systemShortcut);

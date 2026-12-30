@@ -556,6 +556,27 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        boolean handled = super.onKeyDown(keyCode, event);
+        if (handled && keyCode == KeyEvent.KEYCODE_DPAD_CENTER && event.getRepeatCount() == 0
+                && isEnabled() && mActivity instanceof Launcher && canShowLongPressPopup()) {
+            // Keep View's normal click on release, but don't let its long click start a drag.
+            cancelLongPress();
+            event.startTracking();
+        }
+        return handled;
+    }
+
+    @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER && mActivity instanceof Launcher
+                && canShowLongPressPopup()) {
+            return PopupContainerWithArrow.showForIcon(this) != null;
+        }
+        return super.onKeyLongPress(keyCode, event);
+    }
+
+    @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         // Unlike touch events, keypress event propagate pressed state change immediately,
         // without waiting for onClickHandler to execute. Disable pressed state changes here

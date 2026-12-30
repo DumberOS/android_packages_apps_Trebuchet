@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.allapps;
 
+import static com.android.launcher3.ui.TestViewHelpers.findChildView;
 import static com.android.launcher3.util.rule.TestStabilityRule.LOCAL;
 import static com.android.launcher3.util.rule.TestStabilityRule.PLATFORM_POSTSUBMIT;
 
@@ -22,11 +23,15 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.KeyEvent;
+import android.view.View;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
 import com.android.launcher3.LauncherState;
+import com.android.launcher3.R;
+import com.android.launcher3.model.data.AppInfo;
+import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.tapl.HomeAllApps;
 import com.android.launcher3.ui.AbstractLauncherUiTest;
 import com.android.launcher3.util.rule.TestStabilityRule;
@@ -35,9 +40,43 @@ import com.android.launcher3.views.ActivityContext;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.IOException;
+
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class TaplKeyboardFocusTest extends AbstractLauncherUiTest {
+
+    @Test
+    public void testDpadCenterOpensAppMenu() throws IOException {
+        HomeAllApps allApps = mLauncher.goHome().switchToAllApps();
+        allApps.freeze();
+        try {
+            // This test activity has no deep shortcuts, so the actions appear as rows.
+            String name = "TestActivity7";
+            allApps.getAppIcon(name);
+            View icon = getFromLauncher(launcher -> findChildView(
+                    launcher.getAppsView().getActiveRecyclerView(),
+                    v -> v.getTag() instanceof AppInfo app && name.contentEquals(app.title)));
+            assertNotNull(icon);
+            executeOnLauncher(launcher -> assertTrue(icon.requestFocusFromTouch()));
+
+            mDevice.executeShellCommand("input keyevent --longpress DPAD_CENTER");
+            waitForLauncherCondition("App info did not receive focus", launcher -> {
+                View focused = launcher.getCurrentFocus();
+                return focused != null && focused.getTag() instanceof SystemShortcut.AppInfo;
+            });
+            mDevice.pressDPadDown();
+            waitForLauncherCondition("Down did not focus Uninstall", launcher -> {
+                View focused = launcher.getCurrentFocus();
+                return focused != null && focused.getTag() instanceof SystemShortcut action
+                        && action.hasHandlerForAction(R.string.uninstall_drop_target_label);
+            });
+            mDevice.pressBack();
+            waitForLauncherCondition("Icon did not regain focus", launcher -> icon.isFocused());
+        } finally {
+            allApps.unfreeze();
+        }
+    }
 
     @Test
     public void testAllAppsFocusApp() {

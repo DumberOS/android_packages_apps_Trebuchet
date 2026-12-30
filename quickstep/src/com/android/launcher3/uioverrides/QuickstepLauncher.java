@@ -440,7 +440,8 @@ public class QuickstepLauncher extends Launcher {
     public Stream<SystemShortcut.Factory> getSupportedShortcuts() {
         // Order matters as it affects order of appearance in popup container
         List<SystemShortcut.Factory> shortcuts = new ArrayList(Arrays.asList(
-                APP_INFO, WellbeingModel.SHORTCUT_FACTORY, mHotseatPredictionController));
+                APP_INFO, UNINSTALL_APP, WellbeingModel.SHORTCUT_FACTORY,
+                mHotseatPredictionController));
         shortcuts.addAll(getSplitShortcuts());
         shortcuts.add(WIDGETS);
         shortcuts.add(INSTALL);
@@ -449,9 +450,6 @@ public class QuickstepLauncher extends Launcher {
         }
         if (Flags.enableShortcutDontSuggestApp()) {
             shortcuts.add(DONT_SUGGEST_APP);
-        }
-        if (Flags.enablePrivateSpace()) {
-            shortcuts.add(UNINSTALL_APP);
         }
         return shortcuts.stream();
     }
